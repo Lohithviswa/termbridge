@@ -304,17 +304,20 @@ function drawHits(){
 function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();if(location.hash==='#'+id)scrollTo(0,0);else go(id)}
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
 // A term we don't have: find a short Wikipedia summary. Free, and needs no key.
+// Wikipedia covers everything, so keep only pages that sound like computing. "Zookeeper" is also a job at a zoo.
+const TECH=/\b(comput|software|program|algorithm|data|network|internet|web|code|coding|protocol|server|machine learning|artificial intelligence|neural|operating system|open.source|encrypt|hardware|processor|digital|cyber|statistic|mathemati|electronic|wireless|cloud|framework|library)/i;
 async function wiki(q){
   const get=async x=>{
     const p=new URLSearchParams({action:'query',redirects:1,prop:'extracts|pageprops',ppprop:'disambiguation',exintro:1,explaintext:1,exsentences:2,format:'json',origin:'*',...x});
     const d=await (await fetch('https://en.wikipedia.org/w/api.php?'+p)).json();
-    return Object.values(d.query?.pages||{}).filter(x=>x.extract&&!x.pageprops); // skip "may refer to" pages
+    return Object.values(d.query?.pages||{}).filter(x=>x.extract&&!x.pageprops&&TECH.test(x.extract)); // also skip "may refer to" pages
   };
-  const name=bare(q.toLowerCase())||q.toLowerCase(),ends=[' (computing)',' (software)',' (protocol)',' (programming language)',' (computer science)',' (data structure)',' (machine learning)',''];
+  const name=bare(q.toLowerCase())||q.toLowerCase(),ends=[' (computing)',' (software)',' (protocol)',' (programming language)',' (computer science)',' (data structure)',' (machine learning)'];
+  const titles=[...ends.map(s=>name+s),'apache '+name,name];
   try{
     // First a page with this exact name. If there isn't one, a page whose title has every word.
-    const exact=await get({titles:ends.map(s=>name+s).join('|'),exlimit:20});
-    let x=ends.map(s=>exact.find(p=>p.title.toLowerCase()===name+s)).find(Boolean)||exact[0];
+    const exact=await get({titles:titles.join('|'),exlimit:20});
+    let x=titles.map(s=>exact.find(p=>p.title.toLowerCase()===s)).find(Boolean)||exact[0];
     if(!x){
       const words=name.split(/\s+/),found=await get({generator:'search',gsrsearch:name+' computing',gsrlimit:5,exlimit:5});
       x=found.sort((a,b)=>a.index-b.index).find(p=>{const t=p.title.toLowerCase().split(/[\s()]+/);return words.every(w=>t.includes(w))});
