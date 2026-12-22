@@ -310,10 +310,10 @@ async function wiki(q){
     const d=await (await fetch('https://en.wikipedia.org/w/api.php?'+p)).json();
     return Object.values(d.query?.pages||{}).filter(x=>x.extract&&!x.pageprops); // skip "may refer to" pages
   };
-  const name=bare(q.toLowerCase())||q.toLowerCase(),ends=[' (computing)',' (software)',''];
+  const name=bare(q.toLowerCase())||q.toLowerCase(),ends=[' (computing)',' (software)',' (protocol)',' (programming language)',' (computer science)',' (data structure)',' (machine learning)',''];
   try{
     // First a page with this exact name. If there isn't one, a page whose title has every word.
-    const exact=await get({titles:ends.map(s=>name+s).join('|'),exlimit:3});
+    const exact=await get({titles:ends.map(s=>name+s).join('|'),exlimit:20});
     let x=ends.map(s=>exact.find(p=>p.title.toLowerCase()===name+s)).find(Boolean)||exact[0];
     if(!x){
       const words=name.split(/\s+/),found=await get({generator:'search',gsrsearch:name+' computing',gsrlimit:5,exlimit:5});
