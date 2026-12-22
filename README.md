@@ -1,21 +1,34 @@
 # Termbridge
 
-Computer terms in plain English. Each one is explained from something you already know.
+**Live site: https://lohithviswa.github.io/termbridge/**
+
+Computer terms in plain English. Each one starts from something you already know.
+
+> **If you know** Docker, **now meet** Kubernetes.
+> Docker runs containers on one machine. Kubernetes looks after many across many machines.
+
+## What it does
+
+- **Over 700 terms** across AI, web, data, cloud, code, security, work and hardware.
+- **How they connect:** every page says how the familiar thing and the new term are linked.
+- **A learning route,** such as Excel tables > SQL > PostgreSQL.
+- **Job demand:** how many of 406 UK tech job ads ask for the term. These were counted in December 2026 and don't update.
+- **Snippets and common mistakes** on the most useful pages. More are added over time.
+- **Search by question:** "what is rag in computing" works, and so do short names like "k8s".
+- **Missing terms get a page too:** a short Wikipedia summary, links and the closest terms on the site.
+
+It's plain HTML, CSS and JavaScript, with no build step. The data is one JSON file, and GitHub Pages hosts it for free.
 
 ## Files
 
-- `index.html`: the website
-- `terms.json`: all the terms
-- `.github/` and `scripts/`: the automatic checks. See the last section.
-- `backend/`: an optional FastAPI version of the data. The website does not need it.
-
-## Put it online for free
-
-1. Create a **public** repository on GitHub called `termbridge`.
-2. Click **uploading an existing file** and drag in everything from this folder. Commit.
-3. Open **Settings**, then **Pages**.
-4. Under **Branch**, choose `main` and `/ (root)`. Save.
-5. After a minute or two, visit `https://YOUR-USERNAME.github.io/termbridge/`.
+| File | What it is |
+|---|---|
+| `index.html` | The whole website |
+| `terms.json` | All the terms, one per line |
+| `missing-terms.md` | Words people searched for that aren't here yet |
+| `scripts/` | Checks the terms, tests the links and updates the missing words |
+| `.github/` | Runs those scripts automatically |
+| `backend/` | An optional FastAPI version of the data. The website doesn't use it |
 
 ## Run it on your computer
 
@@ -27,26 +40,69 @@ Open http://localhost:8000. Opening `index.html` directly won't work, because br
 
 ## Add a term
 
-Copy an entry in `terms.json` and change it:
+Add a line to `terms.json`, with a comma between entries:
 
 ```json
 {
-  "id": "numpy",
-  "name": "NumPy",
+  "id": "my-term",
+  "name": "My term",
   "cat": "Data",
-  "from": "Python lists",
-  "bridge": "Both hold a row of numbers. NumPy does maths on all of them at once.",
-  "meaning": "A Python library for fast maths on large arrays of numbers.",
-  "example": "Multiply a million numbers without writing a loop.",
-  "related": ["pandas", "library"],
-  "link": {"label": "NumPy docs", "url": "https://numpy.org/doc/stable/"},
-  "when": "You do maths on lots of numbers.",
-  "watch": "Slices share memory with the original array. Use .copy() if you need a separate one.",
-  "code": "import numpy as np\n\nnp.array([1, 2, 3]) * 2  # [2 4 6]"
+  "from": "Excel tables",
+  "bridge": "One or two sentences on how the two are alike and how they differ.",
+  "meaning": "One or two short sentences, under 350 characters.",
+  "aliases": ["another name"],
+  "example": "Where you'd see it in real life.",
+  "when": "Finishes the sentence: You'll need it when...",
+  "watch": "A common mistake.",
+  "code": "line one\nline two",
+  "link": {"label": "Official docs", "url": "https://example.com/"},
+  "related": ["sql", "csv"]
 }
 ```
 
-Put a comma between entries. `id` must be unique, in lowercase, with hyphens for spaces. `related` uses the ids of other terms. `bridge` says how `from` and the new term connect. `aliases` lists other names people search for, and `roles` is how many tracked job ads ask for it. Only `id`, `name`, `cat`, `from`, `meaning` and `related` are required. `link` must start with `https://`. In `code`, write a new line as `\n`. If `from` matches another term's name, the learning route links to it. A new `cat` gets its own filter button.
+- **Required:** `id`, `name`, `cat`, `from`, `bridge`, `meaning` and `related`. The rest are optional.
+- `id` must be unique, in lowercase, with hyphens for spaces.
+- `cat` must be AI, Web, Data, Cloud, Code, Security, Work or Hardware.
+- If `from` is the exact name of another term, the learning route links to it.
+- `related` uses the ids of other terms.
+- `link` must start with `https://`.
+
+Then check your work:
+
+```bash
+python scripts/check_terms.py
+```
+
+## How it looks after itself
+
+| What | When | Who acts |
+|---|---|---|
+| Checks the terms and the API | Every change | Fix it if there's a red cross |
+| Copies missing words into `missing-terms.md` | Every morning | Nobody |
+| Claude writes or improves up to 10 terms and opens a pull request | Every Saturday | **A person reads it, then merges** |
+| Tests every Read link | Every Monday | Fix the ones listed in the "Broken links" issue |
+| Suggests tool updates | Monthly | Merge if the check is green |
+
+Nothing Claude writes goes live until a person merges it. The Saturday task runs in Claude, not in this repo.
+
+GitHub pauses its timed jobs in a public repo after 60 days with no activity. Turn them back on in the **Actions** tab.
+
+## What happens to searches
+
+When a search finds nothing, the site sends the word to a Google Form, which fills a Google Sheet. Each morning, GitHub copies the words and their counts into `missing-terms.md`, **which is public**.
+
+- No names or accounts are saved with the word.
+- Emails, links, long numbers and long text are not sent.
+- The site also asks Wikipedia for a summary of the word.
+- Ticks and colour choices stay in the visitor's own browser.
+
+To add a word yourself, put it under **Added by hand** in `missing-terms.md`.
+
+## Make your own copy
+
+1. Fork this repo.
+2. In **Settings > Pages**, choose `main` and `/ (root)`.
+3. **Change the Google addresses,** or your visitors' searches will go to this project's list. They're `FORM` and the `entry.` number in `index.html`, and `SHEET` in `scripts/update_missing.py`.
 
 ## Try the FastAPI backend
 
@@ -64,20 +120,6 @@ uvicorn main:app --reload
 
 GitHub Pages only hosts files, so it can't run this part.
 
-## How the repo looks after itself
+## Accuracy
 
-| What | When | What you do |
-|---|---|---|
-| Checks `terms.json` and the API | Every change | Fix it if you see a red cross |
-| Tests every Read link | Every Monday | Fix the links listed in the "Broken links" issue |
-| Copies searches that found nothing into `missing-terms.md` | Every day | Nothing |
-| Claude writes up to 10 terms and opens a pull request | Every Saturday | Read it, then merge |
-| Suggests tool updates | Monthly | Merge if the check is green |
-
-### How missing terms are collected
-
-When a search finds nothing, the site sends the word to a Google Form. It lands in a Google Sheet. Each word and its count appear on the sheet's public tab, and GitHub copies them from there. Emails, links, long numbers and long text are never sent.
-
-You can add words yourself under **Added by hand** in `missing-terms.md`.
-
-GitHub pauses the timed jobs in a public repo after 60 days with no activity. Turn them back on in the **Actions** tab.
+The definitions were written with AI help and may contain mistakes. If you spot one, please open an issue.
