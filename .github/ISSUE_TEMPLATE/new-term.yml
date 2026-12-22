@@ -1,0 +1,55 @@
+name: New term
+description: Suggest a term for Termbridge
+title: "New term: "
+labels: ["new term"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Term
+      placeholder: Zigbee
+    validations: { required: true }
+  - type: dropdown
+    id: cat
+    attributes:
+      label: Topic
+      options: [AI, Web, Data, Cloud, Code, Security, Work, Hardware]
+    validations: { required: true }
+  - type: input
+    id: from
+    attributes:
+      label: If you know
+      description: Something people already know. Another term on the site, or an everyday thing.
+      placeholder: Wi-Fi
+    validations: { required: true }
+  - type: textarea
+    id: bridge
+    attributes:
+      label: How they connect
+      placeholder: Both are wireless. Wi-Fi is fast, and Zigbee uses very little power.
+    validations: { required: true }
+  - type: textarea
+    id: meaning
+    attributes:
+      label: Meaning
+      description: One or two short sentences, in your own words.
+    validations: { required: true }
+  - type: input
+    id: aliases
+    attributes:
+      label: Other names
+      description: Separate them with commas. You can leave this empty.
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+  - type: textarea
+    id: watch
+    attributes:
+      label: Watch out
+      description: A common mistake.
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: A good page to read more. It must start with https://
