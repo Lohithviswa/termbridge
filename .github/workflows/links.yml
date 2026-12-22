@@ -1,0 +1,23 @@
+# Tests every Read link each Monday. Broken ones are listed in a single issue.
+name: Weekly link check
+on:
+  schedule: [{ cron: "23 7 * * 1" }]
+  workflow_dispatch:
+permissions: { contents: read, issues: write }
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: python scripts/check_links.py
+      - name: Open, update or close the issue
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh label create "broken links" --color D93F0B --force
+          old=$(gh issue list --label "broken links" --state open --json number --jq '.[0].number // empty')
+          if [ -f broken-links.md ]; then
+            if [ -n "$old" ]; then gh issue edit "$old" --body-file broken-links.md
+            else gh issue create --title "Broken links" --label "broken links" --body-file broken-links.md; fi
+          elif [ -n "$old" ]; then gh issue close "$old" --comment "All links work again."; fi
