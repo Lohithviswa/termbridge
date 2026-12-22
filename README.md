@@ -15,7 +15,7 @@ Computer terms in plain English. Each one starts from something you already know
 - **A learning route,** such as Excel tables > SQL > PostgreSQL.
 - **Job demand:** how many of 406 UK tech job ads ask for the term. These were counted in December 2026 and don't update.
 - **Snippets and common mistakes** on the most useful pages. More are added over time.
-- **Search by question:** "what is rag in computing" works, and so do short names like "k8s".
+- **Search by question:** "what is rag in computing" works, and so do short names like "k8s". Typos get a "Did you mean" suggestion.
 - **Missing terms get a page too:** a short Wikipedia summary, links and the closest terms on the site.
 
 It's plain HTML, CSS and JavaScript, with no build step. The data is one JSON file, and GitHub Pages hosts it for free.
@@ -94,6 +94,8 @@ When a search finds nothing, the site sends the word to a Google Form, which fil
 
 - No names or accounts are saved with the word.
 - Emails, links, long numbers and long text are not sent.
+- A likely typo is only saved if the visitor says it's a real word.
+- Mistake reports from the **Something wrong?** button go to a private part of the sheet. They are never published.
 - The site also asks Wikipedia for a summary of the word.
 - Ticks and colour choices stay in the visitor's own browser.
 
@@ -103,7 +105,7 @@ To add a word yourself, put it under **Added by hand** in `missing-terms.md`.
 
 1. Fork this repo.
 2. In **Settings > Pages**, choose `main` and `/ (root)`.
-3. **Change the Google addresses,** or your visitors' searches will go to this project's list. They're `FORM` and the `entry.` number in `index.html`, and `SHEET` in `scripts/update_missing.py`.
+3. **Change the Google addresses,** or your visitors' searches will go to this project's list. They're `FORM` and the two `entry.` numbers in `index.html`, and `SHEET` in `scripts/update_missing.py`.
 
 ## Try the FastAPI backend
 

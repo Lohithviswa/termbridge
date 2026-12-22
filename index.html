@@ -112,6 +112,9 @@ h1{font-size:34px;letter-spacing:-.02em}h1 a{color:inherit;text-decoration:none}
 #got:hover{opacity:.88}
 #got[aria-pressed=true]{background:none;color:var(--peach)}
 @media(max-width:560px){#scenes button{font-size:0;padding:0 5px}#scenes button::before{flex:none;width:24px;height:24px}#scenes button[aria-pressed=true]::before{outline:2px solid currentColor;outline-offset:2px}.under{flex-wrap:nowrap}#scenes{flex-wrap:nowrap;gap:0}#rand{flex:none;padding:0 14px}}
+#term .in{border:0;background:none;padding:0;min-height:0;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:4px}
+#report{grid-column:1/-1;background:var(--panel);border-radius:14px;padding:18px;display:grid;gap:10px}#report[hidden]{display:none}#report p{font-size:15px;color:var(--soft)}
+#reportText{width:100%;font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
 #more a{color:var(--ink);font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0;margin-right:22px}#more a:hover{color:var(--peach)}
 @media(max-width:700px){#term{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -192,6 +195,24 @@ function score(t,q){
   if(words.every(w=>starts(text,w)))return 1;
   return words.some(w=>w.length>3&&names.some(x=>x.split(/[^a-z0-9+#.]+/).includes(w)))?.5:0;
 }
+// How many letters differ between two words. A swap of two neighbours counts as one.
+function lettersOff(a,b){
+  const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]!==b[j-1]));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[a.length][b.length];
+}
+// The closest term to a misspelt search, or nothing. Short words must be closer, or everything looks like a typo.
+function didYouMean(q){
+  const w=bare(q.toLowerCase()),max=w.length<4?0:w.length<7?1:2;let best=null,off=max+1;
+  if(max)for(const t of terms)for(const n of [t.name,...(t.aliases||[])]){
+    const x=n.toLowerCase();if(x.length<4||Math.abs(x.length-w.length)>max)continue;
+    const d=lettersOff(w,x);if(d<off||(d===off&&best&&(t.roles||0)>(best.roles||0))){off=d;best=t}
+  }
+  return best;
+}
 const matches=()=>matchesFor($('q').value);
 function matchesFor(text){
   const q=text.trim().toLowerCase();
@@ -269,29 +290,31 @@ function showMissing(q){
   // Pages named after one of the words come first, so "docker compose" suggests Docker
   const words=bare(q.toLowerCase()).split(/\s+/),named=t=>words.some(w=>w===t.name.toLowerCase()||(t.aliases||[]).some(a=>a.toLowerCase()===w));
   const near=matchesFor(q).sort((a,b)=>named(b)-named(a)).slice(0,4);
-  missingInfo={near,saved:saveMiss(q)};
+  const guess=didYouMean(q);
+  missingInfo={near,guess,saved:guess?false:saveMiss(q)}; // a likely typo isn't saved unless they say it's a real word
   drawList();
   if(location.hash==='#not-listed'){drawTerm();scrollTo(0,0)}else location.hash='not-listed';
 }
-let missingInfo={near:[],saved:false};
+let missingInfo={near:[],guess:null,saved:false};
 async function drawMissing(){
-  const q=missing,name=bare(q)||q,{near,saved}=missingInfo;
+  const q=missing,name=bare(q)||q,{near,guess,saved}=missingInfo,first=guess||near[0];
   const a=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
   document.title=name+' | Termbridge';
   $('label').textContent='Not here yet';$('name').textContent=name;
-  $('lead').textContent=near.length?'Closest page we have':'';
-  $('from').innerHTML=near.length?`<button data-go="${esc(near[0].id)}">${esc(near[0].name)}</button>`:'';
+  $('lead').textContent=guess?'Did you mean':first?'Closest page we have':'';
+  $('from').innerHTML=first?`<button data-go="${esc(first.id)}">${esc(first.name)}</button>`:'';
   $('scene').innerHTML=ART.Missing();
-  $('term').innerHTML=`<div><p id="mean">Looking it up...</p><p id="bridge"></p></div>
-    <div id="eg"><p><b>What happens now</b>${saved?"We've added it to our list, so we can write a page for it. You don't need to do anything.":"We don't have a page for this one."}</p></div>
+  $('term').innerHTML=`<div><p id="mean">${guess?`Did you mean <button class="in" data-go="${esc(guess.id)}">${esc(guess.name)}</button>?`:'Looking it up...'}</p><p id="bridge"></p></div>
+    <div id="eg"><p><b>What happens now</b>${guess?`If you really meant "${esc(name)}", <button class="in" id="addword">add it to our list</button>.`:saved?"We've added it to our list, so we can write a page for it. You don't need to do anything.":"We don't have a page for this one."}</p></div>
     <div id="more"><span id="wikilink"></span>${a('https://www.google.com/search?q='+encodeURIComponent('what is '+name+' in computing'),'Search the web')}${a('https://www.youtube.com/results?search_query='+encodeURIComponent(name+' explained for beginners'),'Watch: YouTube videos')}</div>
     ${near.length?`<div class="row">Related here: ${near.map(t=>`<button data-go="${esc(t.id)}">${esc(t.name)}</button>`).join('')}</div>`:''}
     <div id="help"><p><b>Want it explained now?</b> Paste this into any AI chat:</p><p><q>${esc(`Explain ${name} (computing) in very simple words. I'm a beginner. Start from something I already know, give one everyday example, then one small example. Then ask me a question to check I understood, and keep going until I do.`)}</q></p><div class="row"><button id="ask">Copy the question</button></div></div>`;
   const x=await wiki(q);
   if(missing!==q||location.hash!=='#not-listed')return; // they moved on while we looked
-  $('mean').textContent=x?x.extract.replace(/\s*\([\s;,]*\)/g,''):"We couldn't find a short summary. Try the links below.";
+  if(guess){if(x)$('bridge').innerHTML=`<b>If you did mean ${esc(name)}</b>${esc(x.extract)}`}
+  else $('mean').textContent=x?x.extract.replace(/\s*\([\s;,]*\)/g,''):"We couldn't find a short summary. Try the links below.";
   if(x){
-    $('bridge').innerHTML=`<b>Where this comes from</b>Wikipedia's page on ${esc(x.title)}. It may be harder to read than our own pages.`;
+    if(!guess)$('bridge').innerHTML=`<b>Where this comes from</b>Wikipedia's page on ${esc(x.title)}. It may be harder to read than our own pages.`;
     $('wikilink').innerHTML=a('https://en.wikipedia.org/?curid='+Number(x.pageid),'Read: Wikipedia');
   }
 }
@@ -333,7 +356,8 @@ function drawTerm(){
   document.title=t.name+' explained | Termbridge';
   $('from').innerHTML=f?`<button data-go="${esc(f.id)}" title="Learn this first">${esc(f.name)}</button>`:esc(t.from);
   $('name').textContent=t.name;
-  $('term').innerHTML=`<div><p id="mean">${esc(t.meaning)}</p>${t.bridge?`<p id="bridge"><b>How they connect</b>${esc(t.bridge)}</p>`:''}<p id="route">${route(t)}</p></div><div id="eg">${t.example?`<p><b>In real life</b>${esc(t.example)}</p>`:''}${t.roles?`<p><b>In job ads</b>Asked for in ${t.roles} of ${ROLES} tracked UK tech roles.</p>`:''}</div>${t.code?`<div id="code"><h3>What it looks like</h3><button id="copy">Copy</button><pre tabindex="0">${esc(t.code)}</pre></div>`:''}${t.when||t.watch?'<div id="tips">':''}${t.when?`<p><b>You'll need it when</b>${esc(t.when)}</p>`:''}${t.watch?`<p><b>Watch out</b>${esc(t.watch)}</p>`:''}${t.when||t.watch?'</div>':''}${deeper(t)}<div class="row">${t.related.length?'Next stop:':''} ${t.related.map(byId).filter(Boolean).map(r=>`<button data-go="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div><div class="row"><button id="got" data-id="${esc(t.id)}" aria-pressed="${on}">${on?'Got it. Undo':'I get this one'}</button><button id="lost" aria-expanded="false">Still not clear?</button></div>${helpBox(t)}`;
+  $('term').innerHTML=`<div><p id="mean">${esc(t.meaning)}</p>${t.bridge?`<p id="bridge"><b>How they connect</b>${esc(t.bridge)}</p>`:''}<p id="route">${route(t)}</p></div><div id="eg">${t.example?`<p><b>In real life</b>${esc(t.example)}</p>`:''}${t.roles?`<p><b>In job ads</b>Asked for in ${t.roles} of ${ROLES} tracked UK tech roles.</p>`:''}</div>${t.code?`<div id="code"><h3>What it looks like</h3><button id="copy">Copy</button><pre tabindex="0">${esc(t.code)}</pre></div>`:''}${t.when||t.watch?'<div id="tips">':''}${t.when?`<p><b>You'll need it when</b>${esc(t.when)}</p>`:''}${t.watch?`<p><b>Watch out</b>${esc(t.watch)}</p>`:''}${t.when||t.watch?'</div>':''}${deeper(t)}<div class="row">${t.related.length?'Next stop:':''} ${t.related.map(byId).filter(Boolean).map(r=>`<button data-go="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div><div class="row"><button id="got" data-id="${esc(t.id)}" aria-pressed="${on}">${on?'Got it. Undo':'I get this one'}</button><button id="lost" aria-expanded="false">Still not clear?</button><button id="copylink">Copy link</button><button id="wrong" aria-expanded="false">Something wrong?</button></div>${helpBox(t)}
+    <form id="report" hidden><label for="reportText"><b>What's wrong on this page?</b></label><textarea id="reportText" rows="3" maxlength="500" placeholder="For example: the example doesn't work"></textarea><p>Only the site owner sees this. Please leave out personal details.</p><div class="row"><button>Send</button><span id="reportDone" aria-live="polite"></span></div></form>`;
 }
 // Background scenes. The choice is remembered in this browser.
 const SCENES=['Sunset','Night','Daylight','Snow','Mars'];
@@ -353,9 +377,10 @@ $('from').addEventListener('click',e=>{const b=e.target.closest('button');if(b)g
 function drawHits(){
   const q=$('q').value.trim(),m=q?matches().slice(0,6):[];
   $('hits').hidden=!q;
+  const strong=m.length&&score(m[0],q.toLowerCase())>=2,guess=q&&!strong?didYouMean(q):null;
   // A weak match only mentions the word, so say the term itself is missing
   const weak=m.length&&score(m[0],q.toLowerCase())<2?`<p>"${esc(q)}" isn't here yet. Press Search to look it up, or try these:</p>`:'';
-  $('hits').innerHTML=weak+m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. Press Search to look it up.</p>`;
+  $('hits').innerHTML=(guess?`<button type="button" data-go="${esc(guess.id)}"><b>Did you mean ${esc(guess.name)}?</b><small>${esc(guess.meaning)}</small></button>`:weak)+m.filter(t=>t!==guess).map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. Press Search to look it up.</p>`;
 }
 function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();if(location.hash==='#'+id)scrollTo(0,0);else go(id)}
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
@@ -415,6 +440,13 @@ $('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){
 $('term').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)return go(b.dataset.go);
+  if(b.id==='addword'){b.closest('p').innerHTML='<b>What happens now</b>'+(saveMiss(missing)?"It's on our list now. Thank you.":"We can't add that one.");return}
+  if(b.id==='copylink'){
+    const site=location.hostname.endsWith('.github.io')?location.origin+location.pathname:'https://lohithviswa.github.io/termbridge/';
+    navigator.clipboard.writeText(site+location.hash).then(()=>{b.textContent='Link copied';setTimeout(()=>b.textContent='Copy link',2000)},()=>b.textContent='Copy it from the address bar');return;
+  }
+  if(b.id==='wrong'){const f=$('report');f.hidden=!f.hidden;b.setAttribute('aria-expanded',!f.hidden);if(!f.hidden)$('reportText').focus();return}
+  if(b.closest('#report'))return; // handled when the form is sent
   if(b.id==='lost'){const h=$('help');h.hidden=!h.hidden;b.setAttribute('aria-expanded',!h.hidden);return}
   if(b.id==='ask'){navigator.clipboard.writeText(document.querySelector('#help q').textContent).then(()=>b.textContent='Copied',()=>b.textContent='Select it to copy');return}
   if(b.id==='copy'){navigator.clipboard.writeText(document.querySelector('#code pre').textContent).then(()=>b.textContent='Copied',()=>b.textContent='Select it to copy');return}
@@ -422,6 +454,16 @@ $('term').addEventListener('click',e=>{
   try{localStorage.setItem('known',JSON.stringify([...known]))}catch{}
   if(!known.size&&cat===KNOWN)cat='All';
   drawCats();drawTerm();drawList();$('got').focus();
+});
+// Mistake reports go to the private part of the Google Sheet, never to the public list.
+$('term').addEventListener('submit',async e=>{
+  e.preventDefault();const text=$('reportText').value.trim(),say=s=>$('reportDone').textContent=s,t=byId(location.hash.slice(1));
+  if(text.length<5)return say('Tell us a little more first.');
+  if(!location.hostname.endsWith('.github.io'))return say('Reports only work on the live site.');
+  try{
+    await fetch(FORM,{method:'POST',mode:'no-cors',body:new URLSearchParams({'entry.2147291861':t.name+': '+text})});
+    $('reportText').value='';say('Thank you. We will take a look.');
+  }catch{say("That didn't send. Please try again.")}
 });
 addEventListener('hashchange',()=>{drawTerm();scrollTo(0,0)});
 
