@@ -1,0 +1,23 @@
+# Once a day, copies searches that found nothing from the Google Sheet into missing-terms.md.
+name: Update missing terms
+on:
+  schedule: [{ cron: "17 5 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: python scripts/update_missing.py
+      - name: Save the list if it changed
+        run: |
+          git add missing-terms.md
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update missing terms"
+          git pull --rebase
+          git push

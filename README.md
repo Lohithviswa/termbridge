@@ -70,14 +70,14 @@ GitHub Pages only hosts files, so it can't run this part.
 |---|---|---|
 | Checks `terms.json` and the API | Every change | Fix it if you see a red cross |
 | Tests every Read link | Every Monday | Fix the links listed in the "Broken links" issue |
-| Turns a term request into a pull request | When you label the issue `approved` | Read it, then merge |
+| Copies searches that found nothing into `missing-terms.md` | Every day | Nothing |
+| Claude writes up to 10 terms and opens a pull request | Every Saturday | Read it, then merge |
 | Suggests tool updates | Monthly | Merge if the check is green |
 
-If a pull request says it has a conflict, remove the `approved` label from its issue and add it again. That rebuilds it.
+### How missing terms are collected
 
-### Turn it on once
+When a search finds nothing, the site sends the word to a Google Form. It lands in a Google Sheet. Words searched at least twice appear on the sheet's public tab, and GitHub copies them from there. Emails, links, long numbers and long text are never sent.
 
-1. **Settings > Actions > General > Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. Save.
-2. **Issues > Labels**: create two labels, `new term` and `approved`.
+You can add words yourself under **Added by hand** in `missing-terms.md`.
 
-GitHub pauses the Monday check in a public repo after 60 days with no activity. Turn it back on in the **Actions** tab.
+GitHub pauses the timed jobs in a public repo after 60 days with no activity. Turn them back on in the **Actions** tab.

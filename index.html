@@ -125,7 +125,7 @@ footer{color:var(--soft);padding-block:0 28px;font-size:14px}
 <ul id="list"></ul>
 <button id="more-terms" hidden>Show more terms</button>
 </main>
-<footer><div class="wrap">Job counts come from 406 UK data, AI, software and IT roles tracked in 2026. Your ticks are saved in this browser only. Press / to search.</div></footer>
+<footer><div class="wrap">Job counts come from 406 UK data, AI, software and IT roles tracked in 2026. Your ticks are saved in this browser only. Searches that find nothing are saved without your name, so we can add the term. Press / to search.</div></footer>
 
 <script>
 {
@@ -148,17 +148,19 @@ function score(t,q){
   const n=t.name.toLowerCase();
   const also=(t.aliases||[]).map(a=>a.toLowerCase());
   if(n===q||t.id===q||also.includes(q))return 4;
-  const starts=(s,w)=>s.split(/[^a-z0-9+#.]+/).some(x=>x.startsWith(w))||(w.length>3&&s.includes(w));
+  const starts=(s,w)=>s.split(/[^a-z0-9+#.]+/).some(x=>x.startsWith(w))||(w.length>5&&s.includes(w));
   if(n.startsWith(q))return 3;
   if(starts(n,q)||also.some(a=>starts(a,q)))return 2;
   // Then word by word, ignoring small words and a plural s: "what are delta tables" finds Delta table.
   const words=q.replace(/[?.,!]/g,' ').split(/\s+/).filter(w=>w&&!SMALL.has(w)).map(w=>w.length>3?w.replace(/s$/,''):w);
   // "in computing" or "in tech" only adds context, so drop it when other words remain
   const core=words.filter(w=>!/^(computing|computer|tech|technology|programming|coding)$/.test(w));
+  // but "edge computing" may be a term of its own, so then only call it related (1.5), not a match
+  const most=core.length&&core.length<words.length?1.5:9;
   if(core.length)words.splice(0,words.length,...core);
   if(!words.length)return 0;
   const names=[n,...also],text=(names.join(' ')+' '+t.meaning+' '+(t.example||'')+' '+t.from).toLowerCase();
-  if(names.some(x=>words.every(w=>starts(x,w))))return names.some(x=>x.replace(/s$/,'')===words.join(' '))?3.5:2.5;
+  if(names.some(x=>words.every(w=>starts(x,w))))return Math.min(most,names.some(x=>x.replace(/s$/,'')===words.join(' '))?3.5:2.5);
   if(words.every(w=>starts(text,w)))return 1;
   return words.some(w=>w.length>3&&names.some(x=>x.split(/[^a-z0-9+#.]+/).includes(w)))?.5:0;
 }
@@ -258,7 +260,9 @@ const webLink=q=>`<a href="https://www.google.com/search?q=${encodeURIComponent(
 function drawHits(){
   const q=$('q').value.trim(),m=q?matches().slice(0,6):[];
   $('hits').hidden=!q;
-  $('hits').innerHTML=m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. ${webLink(q)}</p>`;
+  // A weak match only mentions the word, so say the term itself is missing
+  const weak=m.length&&score(m[0],q.toLowerCase())<2?`<p>"${esc(q)}" isn't here yet. These are related. ${webLink(q)}</p>`:'';
+  $('hits').innerHTML=weak+m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. ${webLink(q)}</p>`;
 }
 function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();if(location.hash==='#'+id)scrollTo(0,0);else go(id)}
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
@@ -282,11 +286,22 @@ async function wiki(q){
     $('hits').innerHTML=`<p>"${esc(q)}" isn't on Termbridge yet. The closest Wikipedia page is:</p><p><b>${esc(x.title)}</b>${esc(x.extract)}</p><p><a href="https://en.wikipedia.org/?curid=${Number(x.pageid)}" target="_blank" rel="noopener">Read it on Wikipedia</a></p><p>Not what you meant? ${webLink(q)}</p>`;
   }catch{} // blocked or offline: the web search link is already showing
 }
+// Saves a search that found nothing, so the term can be added. The visitor does nothing.
+// It skips anything that could be personal: emails, links, long numbers and long text.
+const FORM='https://docs.google.com/forms/d/e/1FAIpQLSdFSKlPoj8DT9OOj_eEevYrTqCEIPHNhXt-Sjsdco8uLQajPg/formResponse';
+function saveMiss(q){
+  const word=(bare(q.toLowerCase())||q.toLowerCase()).replace(/\s+/g,' ');
+  if(!location.hostname.endsWith('.github.io'))return; // only the live site counts
+  if(!/^[\p{L}\p{N}][\p{L}\p{N}_ .+#/&'-]{1,39}$/u.test(word)||word.replace(/\D/g,'').length>5||word.split(' ').length>5)return;
+  try{const k='saved:'+word;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch{} // once per visit
+  fetch(FORM,{method:'POST',mode:'no-cors',body:new URLSearchParams({'entry.54733887':word})}).catch(()=>{});
+}
 $('find').addEventListener('submit',e=>{
   e.preventDefault();const q=$('q').value.trim();
   if(!q)return $('q').focus();
   const m=matches()[0];
-  if(m)openHit(m.id);else{drawHits();$('q').focus();wiki(q)}
+  if(m&&score(m,q.toLowerCase())>=2)return openHit(m.id);
+  drawHits();$('q').focus();saveMiss(q);if(!m)wiki(q);
 });
 $('q').addEventListener('focus',()=>{if($('q').value.trim())drawHits()});
 document.addEventListener('click',e=>{if(!$('find').contains(e.target))$('hits').hidden=true});
