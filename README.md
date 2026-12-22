@@ -76,7 +76,7 @@ GitHub Pages only hosts files, so it can't run this part.
 
 ### How missing terms are collected
 
-When a search finds nothing, the site sends the word to a Google Form. It lands in a Google Sheet. Words searched at least twice appear on the sheet's public tab, and GitHub copies them from there. Emails, links, long numbers and long text are never sent.
+When a search finds nothing, the site sends the word to a Google Form. It lands in a Google Sheet. Each word and its count appear on the sheet's public tab, and GitHub copies them from there. Emails, links, long numbers and long text are never sent.
 
 You can add words yourself under **Added by hand** in `missing-terms.md`.
 

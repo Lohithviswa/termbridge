@@ -1,6 +1,6 @@
 """Copies searches that found nothing from the Google Sheet into missing-terms.md.
 
-The sheet's public tab only lists words searched at least twice, with no dates.
+The sheet's public tab lists each word and how often it was searched, with no dates.
 """
 import csv
 import io
