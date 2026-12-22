@@ -182,7 +182,13 @@ function score(t,q){
   if(n===q||t.id===q||also.includes(q))return 4;
   const starts=(s,w)=>s.split(/[^a-z0-9+#.]+/).some(x=>x.startsWith(w))||(w.length>5&&s.includes(w));
   if(n.startsWith(q))return 3;
-  if(starts(n,q)||also.some(a=>starts(a,q)))return 2;
+  if(starts(n,q))return 2;
+  // One word out of a longer extra name is only a hint (1.5): "cryptographic" must not open a page
+  // just because it's also called "cryptographic something". Most of the words must be there.
+  const size=s=>s.split(/[^a-z0-9+#.]+/).filter(Boolean).length,mostOf=a=>size(q)*2>size(a);
+  const part=also.filter(a=>starts(a,q));
+  if(part.some(mostOf))return 2;
+  const hint=part.length?1.5:0; // the plural of a real name, checked next, can still beat this
   // Then word by word, ignoring small words and a plural s: "what are delta tables" finds Delta table.
   const words=q.replace(/[?.,!]/g,' ').split(/\s+/).filter(w=>w&&!SMALL.has(w)).map(w=>w.length>3?w.replace(/s$/,''):w);
   // "in computing" or "in tech" only adds context, so drop it when other words remain
@@ -190,9 +196,12 @@ function score(t,q){
   // but "edge computing" may be a term of its own, so then only call it related (1.5), not a match
   const most=core.length&&core.length<words.length?1.5:9;
   if(core.length)words.splice(0,words.length,...core);
-  if(!words.length)return 0;
+  if(!words.length)return hint;
   const names=[n,...also],text=(names.join(' ')+' '+t.meaning+' '+(t.example||'')+' '+t.from).toLowerCase();
-  if(names.some(x=>words.every(w=>starts(x,w))))return Math.min(most,names.some(x=>x.replace(/s$/,'')===words.join(' '))?3.5:2.5);
+  const hit=names.filter(x=>words.every(w=>starts(x,w)));
+  if(hit.length&&!hit.some(x=>x===n||words.length*2>size(x)))return 1.5;
+  if(hit.length)return Math.min(most,names.some(x=>x.replace(/s$/,'')===words.join(' '))?3.5:2.5);
+  if(hint)return hint;
   if(words.every(w=>starts(text,w)))return 1;
   return words.some(w=>w.length>3&&names.some(x=>x.split(/[^a-z0-9+#.]+/).includes(w)))?.5:0;
 }
