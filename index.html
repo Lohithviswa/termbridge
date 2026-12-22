@@ -331,7 +331,8 @@ addEventListener('hashchange',()=>{drawTerm();scrollTo(0,0)});
 
 (async()=>{
   try{
-    const r=await fetch('terms.json');if(!r.ok)throw r.status;terms=await r.json();
+    const r=await fetch('terms.json',{cache:'no-cache'}); // always ask for the newest list
+    if(!r.ok)throw r.status;terms=await r.json();
     drawCats();drawTerm();drawList();
   }catch{$('term').innerHTML='<p>The terms did not load. If you opened this file directly, run <code>python -m http.server</code> in the folder and visit localhost:8000.</p>'}
 })();
