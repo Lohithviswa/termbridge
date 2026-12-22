@@ -95,7 +95,7 @@ h1{font-size:34px;letter-spacing:-.02em}h1 a{color:inherit;text-decoration:none}
 #term{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px 48px}
 #term p{margin:0;max-width:62ch}
 #mean{font-size:clamp(19px,2vw,24px);line-height:1.45}
-#bridge{margin-top:16px!important}#bridge b{display:block;color:var(--peach)}
+#bridge{margin-top:16px!important}#bridge a{color:inherit;font-weight:700;text-underline-offset:4px}#bridge b{display:block;color:var(--peach)}
 #help{grid-column:1/-1;background:var(--panel);border-radius:14px;padding:18px}#help[hidden]{display:none}#help p+p,#help div{margin-top:12px!important}#help q{quotes:none;display:block;color:var(--soft)}
 #route{font-size:15px;color:var(--soft);margin-top:14px!important}#route button{border:0;background:none;padding:0 2px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px}#route b{color:var(--ink)}
 #code{position:relative;background:var(--code);border-radius:14px;color:#eef6f5}
@@ -292,13 +292,13 @@ function showMissing(q){
   const words=bare(q.toLowerCase()).split(/\s+/),named=t=>words.some(w=>w===t.name.toLowerCase()||(t.aliases||[]).some(a=>a.toLowerCase()===w));
   const near=matchesFor(q).sort((a,b)=>named(b)-named(a)).slice(0,4);
   const guess=didYouMean(q);
-  missingInfo={near,guess,saved:guess?false:saveMiss(q)}; // a likely typo isn't saved unless they say it's a real word
+  missingInfo={near,close:near[0]&&named(near[0])?near[0]:null,guess,saved:guess?false:saveMiss(q)}; // a likely typo isn't saved unless they say it's a real word
   drawList();
   if(location.hash==='#not-listed'){drawTerm();scrollTo(0,0)}else location.hash='not-listed';
 }
-let missingInfo={near:[],guess:null,saved:false};
+let missingInfo={near:[],close:null,guess:null,saved:false};
 async function drawMissing(){
-  const q=missing,name=bare(q)||q,{near,guess,saved}=missingInfo,first=guess||near[0];
+  const q=missing,name=bare(q)||q,{near,close,guess,saved}=missingInfo,first=guess||near[0];
   const a=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
   document.title=name+' | Termbridge';
   $('label').textContent='Not here yet';$('name').textContent=name;
@@ -313,7 +313,14 @@ async function drawMissing(){
   const x=await wiki(q);
   if(missing!==q||location.hash!=='#not-listed')return; // they moved on while we looked
   if(guess){if(x)$('bridge').innerHTML=`<b>If you did mean ${esc(name)}</b>${esc(x.extract)}`}
-  else $('mean').textContent=x?x.extract.replace(/\s*\([\s;,]*\)/g,''):"We couldn't find a short summary. Try the links below.";
+  else if(x)$('mean').textContent=x.extract.replace(/\s*\([\s;,]*\)/g,'');
+  else{
+    const live=location.hostname.endsWith('.github.io');
+    $('mean').textContent=x===null&&!live?"This is a preview, so it can't look up new words.":x===null?"We couldn't reach Wikipedia just now. Try again in a minute.":`We don't have a short explanation of ${name} yet.`;
+    if(x===null&&!live)$('bridge').innerHTML=`<b>Search it on the real site</b>${a('https://lohithviswa.github.io/termbridge/','Open Termbridge')}`;
+    else if(close)$('bridge').innerHTML=`<b>Start with ${esc(close.name)}</b>${esc(close.meaning)} <button class="in" data-go="${esc(close.id)}">Read the ${esc(close.name)} page</button>`;
+    else $('bridge').innerHTML='<b>Quickest way to an answer</b>Copy the question below into any AI chat.';
+  }
   if(x){
     if(!guess)$('bridge').innerHTML=`<b>Where this comes from</b>Wikipedia's page on ${esc(x.title)}. It may be harder to read than our own pages.`;
     $('wikilink').innerHTML=a('https://en.wikipedia.org/?curid='+Number(x.pageid),'Read: Wikipedia');
@@ -387,7 +394,7 @@ function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();i
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
 // A term we don't have: find a short Wikipedia summary. Free, and needs no key.
 // Wikipedia covers everything, so keep only pages that sound like computing. "Zookeeper" is also a job at a zoo.
-const TECH=/\b(comput|software|program|algorithm|data|network|internet|web|code|coding|protocol|server|machine learning|artificial intelligence|neural|operating system|open.source|encrypt|hardware|processor|digital|cyber|statistic|mathemati|electronic|wireless|cloud|framework|library)/i;
+const TECH=/\b(comput|software|program|algorithm|data|network|internet|web|code|coding|protocol|server|machine learning|artificial intelligence|neural|operating system|open.source|encrypt|hardware|processor|digital|cyber|statistic|mathemati|electronic|wireless|cloud|framework|library|linux|kubernetes|javascript|runtime|language model|message queu|package manager|compiler)/i;
 async function wiki(q){
   const get=async x=>{
     const p=new URLSearchParams({action:'query',redirects:1,prop:'extracts|pageprops',ppprop:'disambiguation',exintro:1,explaintext:1,exsentences:2,format:'json',origin:'*',...x});
@@ -405,7 +412,7 @@ async function wiki(q){
       x=found.sort((a,b)=>a.index-b.index).find(p=>{const t=p.title.toLowerCase().split(/[\s()]+/);return words.every(w=>t.includes(w))});
     }
     return x;
-  }catch{} // blocked or offline: the page still offers the other links
+  }catch{return null} // blocked or offline: the page still offers the other links
 }
 // Saves a search that found nothing, so the term can be added. The visitor does nothing.
 // It skips anything that could be personal: emails, links, long numbers and long text.
