@@ -71,7 +71,7 @@ h1{font-size:34px;letter-spacing:-.02em}
 <div class="wrap under"><div id="scenes" role="group" aria-label="Colours"></div><button id="rand">Surprise me</button></div>
 <div class="wrap signs">
 <div><span id="lead">If you know</span><b id="from"></b></div>
-<div><span>Now meet</span><h2 id="name"></h2></div>
+<div><span id="label">Now meet</span><h2 id="name"></h2></div>
 </div>
 <svg id="scene" viewBox="0 0 1200 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
 </header>
@@ -164,8 +164,9 @@ function score(t,q){
   if(words.every(w=>starts(text,w)))return 1;
   return words.some(w=>w.length>3&&names.some(x=>x.split(/[^a-z0-9+#.]+/).includes(w)))?.5:0;
 }
-function matches(){
-  const q=$('q').value.trim().toLowerCase();
+const matches=()=>matchesFor($('q').value);
+function matchesFor(text){
+  const q=text.trim().toLowerCase();
   const inCat=terms.filter(t=>cat==='All'||(cat===KNOWN?known.has(t.id):t.cat===cat));
   if(!q)return inCat.sort((a,b)=>(sort==='jobs'?(b.roles||0)-(a.roles||0):0)||a.name.localeCompare(b.name));
   return inCat.map(t=>[score(t,q),t]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]||(b[1].roles||0)-(a[1].roles||0)||a[1].name.localeCompare(b[1].name)).map(x=>x[1]);
@@ -178,7 +179,7 @@ function drawList(){
   $('more-terms').hidden=found.length<=shown;
   $('list').innerHTML=found.slice(0,shown).map(t=>`<li><a href="#${esc(t.id)}" class="${known.has(t.id)?'on':''}"><small>${esc(t.from)} to</small><h3>${esc(t.name)}</h3><i style="--c:${colour[t.cat]||'#ffc08a'}"><span>${esc(t.cat)}</span><span>${known.has(t.id)?'Got it':t.roles?t.roles+(t.roles===1?' role':' roles'):''}</span></i></a></li>`).join('');
   $('count').innerHTML=found.length?`${found.length} ${found.length===1?'term':'terms'}`
-    :`No match for "${esc(q)}" here yet. ${webLink(q)}`;
+    :`No match for "${esc(q)}" here yet.`;
 }
 // Follows "from" backwards, so Excel tables > SQL > PostgreSQL becomes a learning path.
 function route(t){
@@ -221,6 +222,8 @@ const ART={
     return `<path d="M${x+18} 66V42a22 22 0 0 1 44 0v24" fill="none" stroke="${s}" stroke-width="11"/>`+box(x,60,80,62,f,9)+`<path d="M${x+40} 78a8 8 0 0 1 5 14v14h-10v-14a8 8 0 0 1 5-14Z" fill="var(--${i%2&&i!==3?'near':i===3?'near':'far'})"/>`}),
   // A task board
   Work:()=>row(6,i=>box(i*200+14,8,172,140,B,8)+row([3,2,3,1,2,3][i],k=>box(i*200+26,20+k*36,148,28,(i+k)%4===2?S:A,5))),
+  // A shelf of pages with one missing
+  Missing:()=>row(7,i=>{const x=i*172+34;return i===3?`<rect x="${x}" y="14" width="100" height="130" rx="8" fill="none" stroke="var(--sun)" stroke-width="5" stroke-dasharray="14 10"/><text x="${x+50}" y="98" font-size="72" font-weight="900" text-anchor="middle" ${S}>?</text>`:box(x,14,100,130,i%2?A:B,8)+box(x+16,34,68,9,i%2?B:A,4)+box(x+16,54,48,9,i%2?B:A,4)+box(x+16,74,60,9,i%2?B:A,4)}),
   // Chips on a circuit board
   Hardware:()=>`<path d="M0 65H1200M0 40H1200M0 90H1200" stroke="var(--far)" stroke-width="4"/>`+row(5,i=>{const x=i*244+62;
     return row(5,k=>box(x+10+k*18,6,8,118,A,2))+box(x,18,100,94,B,8)+box(x+26,40,48,50,i===2?S:A,5)})
@@ -231,7 +234,42 @@ function helpBox(t){
   const f=byName(t.from);
   return `<div id="help" hidden>${f?`<p><b>Try the step before.</b> This page expects you to know ${esc(f.name)}. If you don't, start there.</p><div class="row"><button data-go="${esc(f.id)}">Learn ${esc(f.name)} first</button></div>`:''}<p><b>${f?'Or ask':'Ask'} an AI chat.</b> Paste this in, and keep asking until it makes sense:</p><p><q>${esc(ask(t))}</q></p><div class="row"><button id="ask">Copy the question</button></div></div>`;
 }
+// The page for a search we have no term for.
+let missing='';
+function showMissing(q){
+  missing=q.slice(0,60);$('q').value='';$('hits').hidden=true;shown=60;
+  // Pages named after one of the words come first, so "docker compose" suggests Docker
+  const words=bare(q.toLowerCase()).split(/\s+/),named=t=>words.some(w=>w===t.name.toLowerCase()||(t.aliases||[]).some(a=>a.toLowerCase()===w));
+  const near=matchesFor(q).sort((a,b)=>named(b)-named(a)).slice(0,4);
+  missingInfo={near,saved:saveMiss(q)};
+  drawList();
+  if(location.hash==='#not-listed'){drawTerm();scrollTo(0,0)}else location.hash='not-listed';
+}
+let missingInfo={near:[],saved:false};
+async function drawMissing(){
+  const q=missing,name=bare(q)||q,{near,saved}=missingInfo;
+  const a=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+  document.title=name+' | Termbridge';
+  $('label').textContent='Not here yet';$('name').textContent=name;
+  $('lead').textContent=near.length?'Closest page we have':'';
+  $('from').innerHTML=near.length?`<button data-go="${esc(near[0].id)}">${esc(near[0].name)}</button>`:'';
+  $('scene').innerHTML=ART.Missing();
+  $('term').innerHTML=`<div><p id="mean">Looking it up...</p><p id="bridge"></p></div>
+    <div id="eg"><p><b>What happens now</b>${saved?"We've added it to our list, so we can write a page for it. You don't need to do anything.":"We don't have a page for this one."}</p></div>
+    <div id="more"><span id="wikilink"></span>${a('https://www.google.com/search?q='+encodeURIComponent('what is '+name+' in computing'),'Search the web')}${a('https://www.youtube.com/results?search_query='+encodeURIComponent(name+' explained for beginners'),'Watch: YouTube videos')}</div>
+    ${near.length?`<div class="row">Related here: ${near.map(t=>`<button data-go="${esc(t.id)}">${esc(t.name)}</button>`).join('')}</div>`:''}
+    <div id="help"><p><b>Want it explained now?</b> Paste this into any AI chat:</p><p><q>${esc(`Explain ${name} (computing) in very simple words. I'm a beginner. Start from something I already know, give one everyday example, then one small example. Then ask me a question to check I understood, and keep going until I do.`)}</q></p><div class="row"><button id="ask">Copy the question</button></div></div>`;
+  const x=await wiki(q);
+  if(missing!==q||location.hash!=='#not-listed')return; // they moved on while we looked
+  $('mean').textContent=x?x.extract:"We couldn't find a short summary. Try the links below.";
+  if(x){
+    $('bridge').innerHTML=`<b>Where this comes from</b>Wikipedia's page on ${esc(x.title)}. It may be harder to read than our own pages.`;
+    $('wikilink').innerHTML=a('https://en.wikipedia.org/?curid='+Number(x.pageid),'Read: Wikipedia');
+  }
+}
 function drawTerm(){
+  if(location.hash==='#not-listed'&&missing)return drawMissing();
+  $('label').textContent='Now meet';
   const t=byId(location.hash.slice(1))||byId('fastapi')||terms[0],on=known.has(t.id);
   const f=byName(t.from);
   // Only say "You know" when the reader has ticked that term.
@@ -255,18 +293,17 @@ setScene(SCENES.includes(scene)?scene:'Sunset');
 $('scenes').addEventListener('click',e=>{const s=e.target.closest('button')?.dataset.s;if(s){setScene(s);$('scenes').querySelector('[aria-pressed=true]').focus()}});
 const go=id=>{location.hash=id};
 $('from').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.go)});
-// Results open right under the search box.
-const webLink=q=>`<a href="https://www.google.com/search?q=${encodeURIComponent('what is '+q+' in computing')}" target="_blank" rel="noopener">Search the web for it</a>`;
+// Suggestions open right under the search box.
 function drawHits(){
   const q=$('q').value.trim(),m=q?matches().slice(0,6):[];
   $('hits').hidden=!q;
   // A weak match only mentions the word, so say the term itself is missing
-  const weak=m.length&&score(m[0],q.toLowerCase())<2?`<p>"${esc(q)}" isn't here yet. These are related. ${webLink(q)}</p>`:'';
-  $('hits').innerHTML=weak+m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. ${webLink(q)}</p>`;
+  const weak=m.length&&score(m[0],q.toLowerCase())<2?`<p>"${esc(q)}" isn't here yet. Press Search to look it up, or try these:</p>`:'';
+  $('hits').innerHTML=weak+m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. Press Search to look it up.</p>`;
 }
 function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();if(location.hash==='#'+id)scrollTo(0,0);else go(id)}
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
-// A term we don't have: show a short Wikipedia summary. Free, and needs no key.
+// A term we don't have: find a short Wikipedia summary. Free, and needs no key.
 async function wiki(q){
   const get=async x=>{
     const p=new URLSearchParams({action:'query',redirects:1,prop:'extracts|pageprops',ppprop:'disambiguation',exintro:1,explaintext:1,exsentences:2,format:'json',origin:'*',...x});
@@ -282,26 +319,26 @@ async function wiki(q){
       const words=name.split(/\s+/),found=await get({generator:'search',gsrsearch:name+' computing',gsrlimit:5,exlimit:5});
       x=found.sort((a,b)=>a.index-b.index).find(p=>{const t=p.title.toLowerCase().split(/[\s()]+/);return words.every(w=>t.includes(w))});
     }
-    if(!x||$('q').value.trim()!==q)return;
-    $('hits').innerHTML=`<p>"${esc(q)}" isn't on Termbridge yet. The closest Wikipedia page is:</p><p><b>${esc(x.title)}</b>${esc(x.extract)}</p><p><a href="https://en.wikipedia.org/?curid=${Number(x.pageid)}" target="_blank" rel="noopener">Read it on Wikipedia</a></p><p>Not what you meant? ${webLink(q)}</p>`;
-  }catch{} // blocked or offline: the web search link is already showing
+    return x;
+  }catch{} // blocked or offline: the page still offers the other links
 }
 // Saves a search that found nothing, so the term can be added. The visitor does nothing.
 // It skips anything that could be personal: emails, links, long numbers and long text.
 const FORM='https://docs.google.com/forms/d/e/1FAIpQLSdFSKlPoj8DT9OOj_eEevYrTqCEIPHNhXt-Sjsdco8uLQajPg/formResponse';
-function saveMiss(q){
+function saveMiss(q){ // true if the word was saved, now or earlier in this visit
   const word=(bare(q.toLowerCase())||q.toLowerCase()).replace(/\s+/g,' ');
-  if(!location.hostname.endsWith('.github.io'))return; // only the live site counts
-  if(!/^[\p{L}\p{N}][\p{L}\p{N}_ .+#/&'-]{1,39}$/u.test(word)||word.replace(/\D/g,'').length>5||word.split(' ').length>5)return;
-  try{const k='saved:'+word;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch{} // once per visit
+  if(!location.hostname.endsWith('.github.io'))return false; // only the live site counts
+  if(!/^[\p{L}\p{N}][\p{L}\p{N}_ .+#/&'-]{1,39}$/u.test(word)||word.replace(/\D/g,'').length>5||word.split(' ').length>5)return false;
+  try{const k='saved:'+word;if(sessionStorage.getItem(k))return true;sessionStorage.setItem(k,1)}catch{} // once per visit
   fetch(FORM,{method:'POST',mode:'no-cors',body:new URLSearchParams({'entry.54733887':word})}).catch(()=>{});
+  return true;
 }
 $('find').addEventListener('submit',e=>{
   e.preventDefault();const q=$('q').value.trim();
   if(!q)return $('q').focus();
   const m=matches()[0];
   if(m&&score(m,q.toLowerCase())>=2)return openHit(m.id);
-  drawHits();$('q').focus();saveMiss(q);if(!m)wiki(q);
+  showMissing(q);
 });
 $('q').addEventListener('focus',()=>{if($('q').value.trim())drawHits()});
 document.addEventListener('click',e=>{if(!$('find').contains(e.target))$('hits').hidden=true});
