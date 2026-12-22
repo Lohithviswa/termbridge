@@ -261,7 +261,7 @@ async function drawMissing(){
     <div id="help"><p><b>Want it explained now?</b> Paste this into any AI chat:</p><p><q>${esc(`Explain ${name} (computing) in very simple words. I'm a beginner. Start from something I already know, give one everyday example, then one small example. Then ask me a question to check I understood, and keep going until I do.`)}</q></p><div class="row"><button id="ask">Copy the question</button></div></div>`;
   const x=await wiki(q);
   if(missing!==q||location.hash!=='#not-listed')return; // they moved on while we looked
-  $('mean').textContent=x?x.extract:"We couldn't find a short summary. Try the links below.";
+  $('mean').textContent=x?x.extract.replace(/\s*\([\s;,]*\)/g,''):"We couldn't find a short summary. Try the links below.";
   if(x){
     $('bridge').innerHTML=`<b>Where this comes from</b>Wikipedia's page on ${esc(x.title)}. It may be harder to read than our own pages.`;
     $('wikilink').innerHTML=a('https://en.wikipedia.org/?curid='+Number(x.pageid),'Read: Wikipedia');
