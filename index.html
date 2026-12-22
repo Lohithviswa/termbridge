@@ -255,13 +255,10 @@ const go=id=>{location.hash=id};
 $('from').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.go)});
 // Results open right under the search box.
 const webLink=q=>`<a href="https://www.google.com/search?q=${encodeURIComponent('what is '+q+' in computing')}" target="_blank" rel="noopener">Search the web for it</a>`;
-// On GitHub Pages, missing terms get a link to the "New term" form. It works out your repo from the address.
-const REPO=location.hostname.endsWith('.github.io')?`https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]||location.hostname}`:'';
-const suggest=q=>REPO?` or <a href="${esc(REPO)}/issues/new?template=new-term.yml&title=${encodeURIComponent('New term: '+q)}&name=${encodeURIComponent(q)}" target="_blank" rel="noopener">suggest it</a>`:'';
 function drawHits(){
   const q=$('q').value.trim(),m=q?matches().slice(0,6):[];
   $('hits').hidden=!q;
-  $('hits').innerHTML=m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. ${webLink(q)}${suggest(q)}</p>`;
+  $('hits').innerHTML=m.map(t=>`<button type="button" data-go="${esc(t.id)}"><b>${esc(t.name)}</b><small>${esc(t.meaning)}</small></button>`).join('')||`<p>"${esc(q)}" isn't here yet. ${webLink(q)}</p>`;
 }
 function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();if(location.hash==='#'+id)scrollTo(0,0);else go(id)}
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
@@ -282,7 +279,7 @@ async function wiki(q){
       x=found.sort((a,b)=>a.index-b.index).find(p=>{const t=p.title.toLowerCase().split(/[\s()]+/);return words.every(w=>t.includes(w))});
     }
     if(!x||$('q').value.trim()!==q)return;
-    $('hits').innerHTML=`<p>"${esc(q)}" isn't on Termbridge yet. The closest Wikipedia page is:</p><p><b>${esc(x.title)}</b>${esc(x.extract)}</p><p><a href="https://en.wikipedia.org/?curid=${Number(x.pageid)}" target="_blank" rel="noopener">Read it on Wikipedia</a></p><p>Not what you meant? ${webLink(q)}${suggest(q)}</p>`;
+    $('hits').innerHTML=`<p>"${esc(q)}" isn't on Termbridge yet. The closest Wikipedia page is:</p><p><b>${esc(x.title)}</b>${esc(x.extract)}</p><p><a href="https://en.wikipedia.org/?curid=${Number(x.pageid)}" target="_blank" rel="noopener">Read it on Wikipedia</a></p><p>Not what you meant? ${webLink(q)}</p>`;
   }catch{} // blocked or offline: the web search link is already showing
 }
 $('find').addEventListener('submit',e=>{
