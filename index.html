@@ -418,11 +418,33 @@ $('term').addEventListener('click',e=>{
 });
 addEventListener('hashchange',()=>{drawTerm();scrollTo(0,0)});
 
+// Types random terms inside the empty search bar on the home page: "Search Docker", "Search OAuth"...
+// It stops when someone clicks the bar, and never runs for people who turned animations off.
+async function typeWords(){
+  const q=$('q'),plain='Search a term',wait=ms=>new Promise(r=>setTimeout(r,ms));
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const words=terms.filter(t=>t.code&&t.name.length<=14).map(t=>t.name);
+  const on=()=>document.body.classList.contains('home')&&document.activeElement!==q&&!q.value&&!document.hidden;
+  q.addEventListener('focus',()=>{q.placeholder=plain});
+  const pen=document.createElement('canvas').getContext('2d');
+  const fits=w=>{const s=getComputedStyle(q);pen.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;return pen.measureText('Search '+w+'|').width<q.clientWidth-parseFloat(s.paddingLeft)*2};
+  let last='';await wait(1500);
+  for(;;){
+    if(!on()){q.placeholder=plain;await wait(500);continue}
+    const ok=words.filter(w=>w!==last&&fits(w)); // phones only get short words
+    if(!ok.length){await wait(2000);continue}
+    const w=last=ok[Math.floor(Math.random()*ok.length)];
+    for(let i=0;i<=w.length&&on();i++){q.placeholder='Search '+w.slice(0,i)+'|';await wait(110)}
+    for(let i=0;i<20&&on();i++){if(i===0)q.placeholder='Search '+w;await wait(100)} // hold for two seconds
+    for(let i=w.length;i>=0&&on();i--){q.placeholder='Search '+w.slice(0,i)+'|';await wait(45)}
+    if(on())await wait(250);
+  }
+}
 (async()=>{
   try{
     const r=await fetch('terms.json',{cache:'no-cache'}); // always ask for the newest list
     if(!r.ok)throw r.status;terms=await r.json();
-    drawCats();drawTerm();drawList();
+    drawCats();drawTerm();drawList();typeWords();
   }catch{$('term').innerHTML='<p>The terms did not load. If you opened this file directly, run <code>python -m http.server</code> in the folder and visit localhost:8000.</p>'}
 })();
 }
