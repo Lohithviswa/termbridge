@@ -16,6 +16,7 @@ Computer terms in plain English. Each one starts from something you already know
 - **Job demand:** how many of 406 UK tech job ads ask for the term. These were counted in December 2026 and don't update.
 - **Snippets and common mistakes** on the most useful pages. More are added over time.
 - **Search by question:** "what is rag in computing" works, and so do short names like "k8s". Typos get a "Did you mean" suggestion.
+- **Share a term:** LinkedIn, WhatsApp, X, email or a copied link. Phones open their own share menu.
 - **Missing terms get a page too:** a short Wikipedia summary, links and the closest terms on the site.
 
 It's plain HTML, CSS and JavaScript, with no build step. The data is one JSON file, and GitHub Pages hosts it for free.

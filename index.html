@@ -107,12 +107,13 @@ h1{font-size:34px;letter-spacing:-.02em}h1 a{color:inherit;text-decoration:none}
 #eg{color:var(--soft);display:grid;gap:12px;align-content:start}#eg b{color:var(--peach);display:block}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row button{border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:0 18px;font-weight:600;transition:background .15s}
-.row button:hover{background:var(--hover)}
+.row button:hover,.row a:hover{background:var(--hover)}
 #got{background:var(--peach);color:var(--on);border-color:var(--peach);font-weight:700}
 #got:hover{opacity:.88}
 #got[aria-pressed=true]{background:none;color:var(--peach)}
 @media(max-width:560px){#scenes button{font-size:0;padding:0 5px}#scenes button::before{flex:none;width:24px;height:24px}#scenes button[aria-pressed=true]::before{outline:2px solid currentColor;outline-offset:2px}.under{flex-wrap:nowrap}#scenes{flex-wrap:nowrap;gap:0}#rand{flex:none;padding:0 14px}}
 #term .in{border:0;background:none;padding:0;min-height:0;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:4px}
+#shareTo{grid-column:1/-1;background:var(--panel);border-radius:14px;padding:14px 18px}#shareTo[hidden]{display:none}#shareTo a{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:22px;padding:0 18px;font-weight:600;color:inherit;text-decoration:none}
 #report{grid-column:1/-1;background:var(--panel);border-radius:14px;padding:18px;display:grid;gap:10px}#report[hidden]{display:none}#report p{font-size:15px;color:var(--soft)}
 #reportText{width:100%;font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
 #more a{color:var(--ink);font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0;margin-right:22px}#more a:hover{color:var(--peach)}
@@ -356,7 +357,7 @@ function drawTerm(){
   document.title=t.name+' explained | Termbridge';
   $('from').innerHTML=f?`<button data-go="${esc(f.id)}" title="Learn this first">${esc(f.name)}</button>`:esc(t.from);
   $('name').textContent=t.name;
-  $('term').innerHTML=`<div><p id="mean">${esc(t.meaning)}</p>${t.bridge?`<p id="bridge"><b>How they connect</b>${esc(t.bridge)}</p>`:''}<p id="route">${route(t)}</p></div><div id="eg">${t.example?`<p><b>In real life</b>${esc(t.example)}</p>`:''}${t.roles?`<p><b>In job ads</b>Asked for in ${t.roles} of ${ROLES} tracked UK tech roles.</p>`:''}</div>${t.code?`<div id="code"><h3>What it looks like</h3><button id="copy">Copy</button><pre tabindex="0">${esc(t.code)}</pre></div>`:''}${t.when||t.watch?'<div id="tips">':''}${t.when?`<p><b>You'll need it when</b>${esc(t.when)}</p>`:''}${t.watch?`<p><b>Watch out</b>${esc(t.watch)}</p>`:''}${t.when||t.watch?'</div>':''}${deeper(t)}<div class="row">${t.related.length?'Next stop:':''} ${t.related.map(byId).filter(Boolean).map(r=>`<button data-go="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div><div class="row"><button id="got" data-id="${esc(t.id)}" aria-pressed="${on}">${on?'Got it. Undo':'I get this one'}</button><button id="lost" aria-expanded="false">Still not clear?</button><button id="copylink">Copy link</button><button id="wrong" aria-expanded="false">Something wrong?</button></div>${helpBox(t)}
+  $('term').innerHTML=`<div><p id="mean">${esc(t.meaning)}</p>${t.bridge?`<p id="bridge"><b>How they connect</b>${esc(t.bridge)}</p>`:''}<p id="route">${route(t)}</p></div><div id="eg">${t.example?`<p><b>In real life</b>${esc(t.example)}</p>`:''}${t.roles?`<p><b>In job ads</b>Asked for in ${t.roles} of ${ROLES} tracked UK tech roles.</p>`:''}</div>${t.code?`<div id="code"><h3>What it looks like</h3><button id="copy">Copy</button><pre tabindex="0">${esc(t.code)}</pre></div>`:''}${t.when||t.watch?'<div id="tips">':''}${t.when?`<p><b>You'll need it when</b>${esc(t.when)}</p>`:''}${t.watch?`<p><b>Watch out</b>${esc(t.watch)}</p>`:''}${t.when||t.watch?'</div>':''}${deeper(t)}<div class="row">${t.related.length?'Next stop:':''} ${t.related.map(byId).filter(Boolean).map(r=>`<button data-go="${esc(r.id)}">${esc(r.name)}</button>`).join('')}</div><div class="row"><button id="got" data-id="${esc(t.id)}" aria-pressed="${on}">${on?'Got it. Undo':'I get this one'}</button><button id="lost" aria-expanded="false">Still not clear?</button><button id="share" aria-expanded="false">Share</button><button id="wrong" aria-expanded="false">Something wrong?</button></div>${shareRow(t)}${helpBox(t)}
     <form id="report" hidden><label for="reportText"><b>What's wrong on this page?</b></label><textarea id="reportText" rows="3" maxlength="500" placeholder="For example: the example doesn't work"></textarea><p>Only the site owner sees this. Please leave out personal details.</p><div class="row"><button>Send</button><span id="reportDone" aria-live="polite"></span></div></form>`;
 }
 // Background scenes. The choice is remembered in this browser.
@@ -437,13 +438,26 @@ $('rand').addEventListener('click',()=>{
   go(pool[Math.floor(Math.random()*pool.length)].id);
 });
 $('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;shown=60;for(const x of $('cats').children)x.setAttribute('aria-pressed',x===b);drawList()}});
+const shareLink=t=>(location.hostname.endsWith('.github.io')?location.origin+location.pathname:'https://lohithviswa.github.io/termbridge/')+'#'+t.id;
+const shareText=t=>`${t.name}, explained from something you already know.`;
+function shareRow(t){
+  const u=encodeURIComponent,link=u(shareLink(t)),text=u(shareText(t)),both=u(shareText(t)+' '+shareLink(t));
+  const to=[['LinkedIn','https://www.linkedin.com/feed/?shareActive=true&text='+both],['WhatsApp','https://wa.me/?text='+both],['X',`https://x.com/intent/tweet?text=${text}&url=${link}`],['Email',`mailto:?subject=${u(t.name+' explained')}&body=${both}`]];
+  return `<div class="row" id="shareTo" hidden>Share on ${to.map(([n,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}<button id="copylink">Copy link</button></div>`;
+}
 $('term').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)return go(b.dataset.go);
   if(b.id==='addword'){b.closest('p').innerHTML='<b>What happens now</b>'+(saveMiss(missing)?"It's on our list now. Thank you.":"We can't add that one.");return}
+  if(b.id==='share'){
+    const t=byId(location.hash.slice(1)),open=()=>{const s=$('shareTo');s.hidden=!s.hidden;b.setAttribute('aria-expanded',!s.hidden)};
+    // phones get their own share menu, everything else gets the row of links
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({title:t.name,text:shareText(t),url:shareLink(t)}).catch(e=>{if(e.name!=='AbortError')open()});
+    else open();
+    return;
+  }
   if(b.id==='copylink'){
-    const site=location.hostname.endsWith('.github.io')?location.origin+location.pathname:'https://lohithviswa.github.io/termbridge/';
-    navigator.clipboard.writeText(site+location.hash).then(()=>{b.textContent='Link copied';setTimeout(()=>b.textContent='Copy link',2000)},()=>b.textContent='Copy it from the address bar');return;
+    navigator.clipboard.writeText(shareLink(byId(location.hash.slice(1)))).then(()=>{b.textContent='Link copied';setTimeout(()=>b.textContent='Copy link',2000)},()=>b.textContent='Copy it from the address bar');return;
   }
   if(b.id==='wrong'){const f=$('report');f.hidden=!f.hidden;b.setAttribute('aria-expanded',!f.hidden);if(!f.hidden)$('reportText').focus();return}
   if(b.closest('#report'))return; // handled when the form is sent
