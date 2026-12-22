@@ -267,10 +267,21 @@ function openHit(id){$('q').value='';$('hits').hidden=true;shown=60;drawList();i
 $('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openHit(b.dataset.go)});
 // A term we don't have: show a short Wikipedia summary. Free, and needs no key.
 async function wiki(q){
-  const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q+' computing',gsrlimit:1,prop:'extracts|info',exintro:1,explaintext:1,exsentences:2,inprop:'url',format:'json',origin:'*'});
+  const get=async x=>{
+    const p=new URLSearchParams({action:'query',redirects:1,prop:'extracts|pageprops',ppprop:'disambiguation',exintro:1,explaintext:1,exsentences:2,format:'json',origin:'*',...x});
+    const d=await (await fetch('https://en.wikipedia.org/w/api.php?'+p)).json();
+    return Object.values(d.query?.pages||{}).filter(x=>x.extract&&!x.pageprops); // skip "may refer to" pages
+  };
+  const name=bare(q.toLowerCase())||q.toLowerCase(),ends=[' (computing)',' (software)',''];
   try{
-    const r=await fetch('https://en.wikipedia.org/w/api.php?'+p),d=await r.json(),x=Object.values(d.query.pages)[0];
-    if(!x.extract||$('q').value.trim()!==q)return;
+    // First a page with this exact name. If there isn't one, a page whose title has every word.
+    const exact=await get({titles:ends.map(s=>name+s).join('|'),exlimit:3});
+    let x=ends.map(s=>exact.find(p=>p.title.toLowerCase()===name+s)).find(Boolean)||exact[0];
+    if(!x){
+      const words=name.split(/\s+/),found=await get({generator:'search',gsrsearch:name+' computing',gsrlimit:5,exlimit:5});
+      x=found.sort((a,b)=>a.index-b.index).find(p=>{const t=p.title.toLowerCase().split(/[\s()]+/);return words.every(w=>t.includes(w))});
+    }
+    if(!x||$('q').value.trim()!==q)return;
     $('hits').innerHTML=`<p>"${esc(q)}" isn't on Termbridge yet. The closest Wikipedia page is:</p><p><b>${esc(x.title)}</b>${esc(x.extract)}</p><p><a href="https://en.wikipedia.org/?curid=${Number(x.pageid)}" target="_blank" rel="noopener">Read it on Wikipedia</a></p><p>Not what you meant? ${webLink(q)}${suggest(q)}</p>`;
   }catch{} // blocked or offline: the web search link is already showing
 }
