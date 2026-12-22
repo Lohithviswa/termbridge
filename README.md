@@ -10,6 +10,7 @@ Computer terms in plain English. Each one starts from something you already know
 ## What it does
 
 - **Over 700 terms** across AI, web, data, cloud, code, security, work and hardware.
+- **A home page** with a word of the day, the most wanted job skills, terms people mix up and the newest ones.
 - **How they connect:** every page says how the familiar thing and the new term are linked.
 - **A learning route,** such as Excel tables > SQL > PostgreSQL.
 - **Job demand:** how many of 406 UK tech job ads ask for the term. These were counted in December 2026 and don't update.
@@ -123,3 +124,7 @@ GitHub Pages only hosts files, so it can't run this part.
 ## Accuracy
 
 The definitions were written with AI help and may contain mistakes. If you spot one, please open an issue.
+
+## Licence
+
+[MIT](LICENSE). You can use, change and share it, as long as you keep the copyright notice.

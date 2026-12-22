@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Termbridge</title>
-<meta name="claude:search" content="A searchable glossary of computer terms in plain English. Over 700 terms, with how often UK tech job ads ask for each. Each starts from a familiar idea, under a still picture of its topic, such as a neural network, databases or padlocks. Every page says how the two connect. Popular terms have a code snippet and a common mistake, and all have a learning route and links to read or watch more. Five colour themes. Search, filter by topic, open a random term and tick the ones you know. Also called a tech dictionary or jargon buster.">
+<meta name="claude:search" content="A searchable glossary of computer terms in plain English. Over 700 terms, with how often UK tech job ads ask for each. Each starts from a familiar idea, under a still picture of its topic, such as a neural network, databases or padlocks. Every page says how the two connect. Popular terms have a code snippet and a common mistake, and all have a learning route and links to read or watch more. Five colour themes. The home page has a word of the day, the skills most asked for in jobs, terms people mix up and the newest ones. Search, filter by topic, open a random term and tick the ones you know. Also called a tech dictionary or jargon buster.">
 <meta name="description" content="Computer terms in plain English. Each one starts from something you already know, with examples, common mistakes and links.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c93620'/%3E%3Cpath d='M8 9h16v5h-5.500v10h-5V14H8z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;900&display=swap">
@@ -29,7 +29,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}
 <style>
 .sky{background:var(--sky)}
 .bar{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;padding-block:24px 20px}
-h1{font-size:34px;letter-spacing:-.02em}
+h1{font-size:34px;letter-spacing:-.02em}h1 a{color:inherit;text-decoration:none}
 .bar p{margin:4px 0 0;font-size:15px}
 .find{display:flex;flex-wrap:wrap;gap:10px;flex:1 1 440px;margin:0;position:relative}
 #q{flex:1 1 150px;height:52px;padding:0 18px;border:0;border-radius:26px;background:#fff;color:#0b2a33}
@@ -61,7 +61,7 @@ h1{font-size:34px;letter-spacing:-.02em}
 </style>
 <header class="sky">
 <div class="wrap bar">
-<div><h1>Termbridge</h1><p>New computer terms, starting from familiar ones.</p></div>
+<div><h1><a href="#home">Termbridge</a></h1><p>New computer terms, starting from familiar ones.</p></div>
 <form class="find" id="find" role="search">
 <input id="q" type="search" placeholder="Search a term" aria-label="Search terms" autocomplete="off">
 <button id="go">Search</button>
@@ -101,7 +101,19 @@ h1{font-size:34px;letter-spacing:-.02em}
 #more a{color:var(--ink);font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0;margin-right:22px}#more a:hover{color:var(--peach)}
 @media(max-width:700px){#term{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="sea"><article id="term" class="wrap" aria-live="polite"></article></section>
+<section class="sea"><article id="term" class="wrap" aria-live="polite"></article>
+<style>
+#home{margin-top:36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px 48px}#home[hidden]{display:none}
+#home h2{font-size:24px;margin-bottom:12px}#home p{margin:0 0 10px;color:var(--soft);font-size:15px}
+#home button{border:0;background:none;padding:0;text-align:left}
+#jobs button{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) 44px;gap:12px;align-items:center;width:100%}
+#jobs b{overflow-wrap:anywhere}#jobs i{display:block;height:16px;border-radius:8px;background:var(--peach)}#jobs span{text-align:right}
+#jobs button:hover b,#mix button:hover b{text-decoration:underline;text-underline-offset:4px}
+#mix button{display:block;width:100%;padding:12px 0;border-top:1px solid var(--line)}#mix b{display:block;font-size:18px}#mix span{color:var(--soft)}
+#newest{grid-column:1/-1}#newest button{border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:0 18px;font-weight:600}#newest button:hover{background:var(--hover)}
+@media(max-width:700px){#home{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="home" class="wrap" hidden></div></section>
 
 <style>
 main{padding-block:20px 64px}
@@ -267,10 +279,32 @@ async function drawMissing(){
     $('wikilink').innerHTML=a('https://en.wikipedia.org/?curid='+Number(x.pageid),'Read: Wikipedia');
   }
 }
+// The first page: a word of the day and a few ways in.
+const MIXED=['github','authorisation','hashing','recall']; // each is easily confused with the term it starts from
+function wordOfTheDay(){
+  // Everyone gets the same word on the same date. Only full pages are picked.
+  const pool=terms.filter(t=>t.code),d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+  return pool[day*37%pool.length];
+}
+function drawHome(){
+  const t=wordOfTheDay(),f=byName(t.from),top=[...terms].sort((a,b)=>(b.roles||0)-(a.roles||0)).slice(0,8);
+  document.title='Termbridge: computer terms in plain English';
+  $('label').textContent='Word of the day, '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+  $('name').textContent=t.name;$('lead').textContent='If you know';
+  $('from').innerHTML=f?`<button data-go="${esc(f.id)}">${esc(f.name)}</button>`:esc(t.from);
+  $('scene').innerHTML=(ART[t.cat]||ART.Code)();
+  $('term').innerHTML=`<div><p id="mean">${esc(t.meaning)}</p><p id="bridge"><b>How they connect</b>${esc(t.bridge)}</p></div><div id="eg"><p><b>In real life</b>${esc(t.example)}</p></div><div class="row"><button id="got" data-go="${esc(t.id)}">Read the full page</button></div>`;
+  $('home').innerHTML=`<section id="jobs"><h2>Most asked for in tech jobs</h2><p>How many of ${ROLES} UK job ads ask for each one.</p>${top.map(x=>`<button data-go="${esc(x.id)}"><b>${esc(x.name)}</b><i style="width:${x.roles/top[0].roles*100}%"></i><span>${x.roles}</span></button>`).join('')}</section>
+    <section id="mix"><h2>Easily mixed up</h2>${MIXED.map(byId).filter(Boolean).map(x=>`<button data-go="${esc(x.id)}"><b>${esc(x.from)} or ${esc(x.name)}?</b><span>${esc(x.bridge)}</span></button>`).join('')}</section>
+    <section id="newest"><h2>Just added</h2><div class="row">${terms.slice(-8).reverse().map(x=>`<button data-go="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div></section>`;
+}
 function drawTerm(){
+  const home=!byId(location.hash.slice(1))&&!(location.hash==='#not-listed'&&missing);
+  $('home').hidden=!home;
+  if(home)return drawHome();
   if(location.hash==='#not-listed'&&missing)return drawMissing();
   $('label').textContent='Now meet';
-  const t=byId(location.hash.slice(1))||byId('fastapi')||terms[0],on=known.has(t.id);
+  const t=byId(location.hash.slice(1)),on=known.has(t.id);
   const f=byName(t.from);
   // Only say "You know" when the reader has ticked that term.
   $('lead').textContent=f&&known.has(f.id)?'You know':'If you know';
@@ -292,6 +326,7 @@ let scene='Sunset';try{scene=localStorage.getItem('scene')||scene}catch{}
 setScene(SCENES.includes(scene)?scene:'Sunset');
 $('scenes').addEventListener('click',e=>{const s=e.target.closest('button')?.dataset.s;if(s){setScene(s);$('scenes').querySelector('[aria-pressed=true]').focus()}});
 const go=id=>{location.hash=id};
+$('home').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.go)});
 $('from').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.go)});
 // Suggestions open right under the search box.
 function drawHits(){
@@ -352,7 +387,7 @@ $('sort').addEventListener('change',e=>{sort=e.target.value;shown=60;drawList()}
 addEventListener('claude:export',e=>e.detail.setRows('#list',terms.map(t=>({Term:t.name,Topic:t.cat,'If you know':t.from,Meaning:t.meaning,Roles:t.roles||0}))));
 addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}});
 $('rand').addEventListener('click',()=>{
-  const now=location.hash.slice(1)||'fastapi',left=terms.filter(t=>t.id!==now&&!known.has(t.id)),pool=left.length?left:terms;
+  const now=location.hash.slice(1),left=terms.filter(t=>t.id!==now&&!known.has(t.id)),pool=left.length?left:terms;
   go(pool[Math.floor(Math.random()*pool.length)].id);
 });
 $('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;shown=60;for(const x of $('cats').children)x.setAttribute('aria-pressed',x===b);drawList()}});
