@@ -296,11 +296,18 @@ async function drawMissing(){
   }
 }
 // The first page: a word of the day and a few ways in.
-const MIXED=['github','authorisation','hashing','recall']; // each is easily confused with the term it starts from
+// Each of these is easily confused with the term it starts from. The home page shows three, and a new three each day.
+// To add more, put term ids here. Add three at a time so every day has a full set.
+const MIXED=['github','kubernetes','authorisation','recall','nosql','framework',
+  'hashing','thread','container','graphql','typescript','webhook',
+  'deep-learning','lakehouse','css','parallel-programming','openid-connect','react-native',
+  'mlops','websocket','langgraph','reverse-proxy','context-engineering','ransomware'];
+const dayNumber=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const mixedToday=()=>{const sets=Math.floor(MIXED.length/3),n=dayNumber()%sets*3;return MIXED.slice(n,n+3)};
 function wordOfTheDay(){
   // Everyone gets the same word on the same date. Only full pages are picked.
-  const pool=terms.filter(t=>t.code),d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
-  return pool[day*37%pool.length];
+  const pool=terms.filter(t=>t.code);
+  return pool[dayNumber()*37%pool.length];
 }
 function drawHome(){
   const t=wordOfTheDay(),top=[...terms].sort((a,b)=>(b.roles||0)-(a.roles||0)).slice(0,8);
@@ -309,7 +316,7 @@ function drawHome(){
   $('try').innerHTML='Try '+['rag','docker','blockchain','oauth'].map(byId).filter(Boolean).map(x=>`<button data-go="${esc(x.id)}">${esc(x.name)}</button>`).join('');
   $('home').innerHTML=`<button id="word" data-go="${esc(t.id)}"><small>Word of the day</small><b>${esc(t.name)}</b><span>${esc(t.meaning.split('. ')[0].replace(/\.$/,''))}.</span><u>Read more</u></button>
     <section id="jobs"><h2>Most asked for in tech jobs</h2><p>How many of ${ROLES} UK job ads ask for each one.</p>${top.map(x=>`<button data-go="${esc(x.id)}"><b>${esc(x.name)}</b><i style="width:${x.roles/top[0].roles*100}%"></i><span>${x.roles}</span></button>`).join('')}</section>
-    <section id="mix"><h2>Easily mixed up</h2>${MIXED.map(byId).filter(Boolean).map(x=>`<button data-go="${esc(x.id)}"><b>${esc(x.from)} or ${esc(x.name)}?</b><span>${esc(x.bridge)}</span></button>`).join('')}</section>
+    <section id="mix"><h2>Easily mixed up</h2>${mixedToday().map(byId).filter(Boolean).map(x=>`<button data-go="${esc(x.id)}"><b>${esc(x.from)} or ${esc(x.name)}?</b><span>${esc(x.bridge)}</span></button>`).join('')}</section>
     <section id="newest"><h2>Just added</h2><div class="row">${terms.slice(-8).reverse().map(x=>`<button data-go="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div></section>`;
 }
 function drawTerm(){
